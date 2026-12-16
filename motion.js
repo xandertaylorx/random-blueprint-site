@@ -109,6 +109,6 @@ export function mechanisms(model, time) {
       group.position.x = -travel * Math.sin(group.rotation.z)
       group.position.y = travel * Math.cos(group.rotation.z)
     }
-    if (animate) animate(time)
+    if (animate) animate(time, group)
   }
 }

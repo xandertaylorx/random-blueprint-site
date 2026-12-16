@@ -755,3 +755,30 @@ main:has(aside:not([hidden])) #scrub {
 #tip.show {
   opacity: 1;
 }
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 13px;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: #ffffff14;
+  font: 500 12px 'IBM Plex Mono', monospace;
+}
+:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--mint);
+  color: #063989;
+}

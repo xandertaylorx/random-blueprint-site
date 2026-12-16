@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import {
   createIcons,
   Plus,
@@ -67,12 +68,21 @@ $('#canvas').append(sweep)
 orbit.enablePan = true
 orbit.minZoom = 0.42
 orbit.maxZoom = 8
-scene.add(new T.HemisphereLight(0xffffff, 0x9cc2ff, 1.68))
+// Studio reflections for the Detailed finish. The blueprint ink shader and
+// outlines ignore both the environment and tone mapping.
+renderer.toneMapping = T.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.05
+scene.environment = new T.PMREMGenerator(renderer).fromScene(
+  new RoomEnvironment(),
+  0.04,
+).texture
+scene.environmentIntensity = 0.75
+scene.add(new T.HemisphereLight(0xffffff, 0x9cc2ff, 0.9))
 for (let [x, y, z] of [
   [4, 6, 3],
   [-4, 2, -5],
 ]) {
-  let light = new T.DirectionalLight(0xffffff, 2.6)
+  let light = new T.DirectionalLight(0xffffff, 1.6)
   light.position.set(x, y, z)
   scene.add(light)
 }
@@ -108,6 +118,7 @@ gl_FragColor=vec4(mix(vec3(.003,.17,.48),vec3(.32,.69,1.),l),1.);
   side: T.DoubleSide,
 })
 const line = new T.LineBasicMaterial({
+  toneMapped: false,
   color: 0xe4f6ff,
   transparent: true,
   opacity: 0.92,
@@ -116,6 +127,8 @@ function prepare(id) {
   if (cache.has(id)) return cache.get(id)
   let model = models[id][1],
     o = typeof model === 'function' ? build(model) : model
+  // Board-like models are authored Z-up; lay them flat so they stack vertically.
+  if (options(id).flat) o.rotation.x = -Math.PI / 2
   for (let group of o.children) {
     group.userData.base = group.position.clone()
     for (let m of [...group.children]) {
@@ -128,8 +141,9 @@ function prepare(id) {
   cache.set(id, o)
   return o
 }
+const options = (id) => models[id]?.[3] ?? {}
 const direction = (id) =>
-  id === 0 ? new V(1.18, 0.71, 1) : new V(0.52, 0.36, 1)
+  id === 0 ? new V(1.18, 0.71, 1) : new V(...(options(id).view ?? [0.52, 0.36, 1]))
 function bounds(o) {
   return new T.Box3().setFromObject(o, true)
 }
@@ -238,9 +252,26 @@ function mode(value) {
   $('#solid').classList.toggle('active', value)
   if (reduced.matches) wipe = +value
 }
+// Shaded hover highlight: a mint-tinted twin of each finish, made on demand.
+const lit = new Map()
+function hot(mat) {
+  if (!mat.emissive) return mat
+  if (!lit.has(mat)) {
+    const twin = mat.clone()
+    twin.emissive.set(0x66ffdc)
+    twin.emissiveIntensity = 0.4
+    lit.set(mat, twin)
+  }
+  return lit.get(mat)
+}
 function material(value) {
   obj.traverse((m) => {
-    if (m.isMesh) m.material = value ? m.original : ink
+    if (m.isMesh)
+      m.material = value
+        ? m.parent === hovered
+          ? hot(m.original)
+          : m.original
+        : ink
     if (m.isLineSegments) m.visible = !value
   })
 }
@@ -387,12 +418,13 @@ function makeTags() {
             ]
         : obj.children
             .slice(0, 4)
-            .map((g, i) => [i, null, i % 2 ? 1 : -1, i < 2 ? -0.26 : 0.27])
+            .map((g, i) => [i, null, i % 2 ? 1 : -1, i < 2 ? -0.2 : 0.27])
+  obj.updateMatrixWorld(true)
   annotations = data.map(([i, p, side, level], j) => {
     let group = obj.children[i],
       point = p
         ? new V(...p)
-        : bounds(group).getCenter(new V()).sub(group.position)
+        : group.worldToLocal(bounds(group).getCenter(new V()))
     let btn = document.createElement('button')
     btn.className = 'tag'
     btn.innerHTML = '<b>' + String(j + 1).padStart(2, '0') + '</b><span></span>'
@@ -449,7 +481,9 @@ function drawTags() {
 // Show the gaps between layers while keeping the user's orbit adjustments.
 function turnForSeparation(delta) {
   const turn =
-    [0.32, 0.76, 0.33, 0.54, 0.66, 0.61, 0.39, 0.32, 0.24, 0.52][index] ?? 0
+    options(index).turn ??
+    [0.32, 0.76, 0.33, 0.54, 0.66, 0.61, 0.39, 0.32, 0.24, 0.52][index] ??
+    0
   if (turn) orbit.rotateLeft(-turn * delta)
 }
 function spread() {
@@ -458,7 +492,7 @@ function spread() {
       ? 2.25
       : Math.max(0.73, Math.min(2.2, (4.2 * height) / width - 0.72))
   if (index === 1) return width < 760 ? 0.96 : 0.34
-  return 0.53
+  return options(index).spread ?? 0.53
 }
 let last = 0,
   previous = ''
@@ -541,6 +575,29 @@ function tick(time) {
   requestAnimationFrame(tick)
 }
 $('#play').onclick = () => play(!running)
+// Keyboard shortcuts. Ignored while typing or while a dialog is open.
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || dialog.open) return
+  if (e.target.closest?.('input, textarea')) return
+  const go = (i) => select((i + models.length) % models.length)
+  const keys = {
+    e: () => !$('#explode').disabled && $('#explode').click(),
+    d: () => mode(!detail),
+    l: () => $('#tags').click(),
+    r: () => $('#home').click(),
+    f: () => $('#full').click(),
+    ' ': () => play(!running),
+    ArrowRight: () => go(index + 1),
+    ArrowLeft: () => go(index - 1),
+    Escape: () => focus && reset(),
+    '?': () => $('#help').click(),
+  }
+  const action = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+  if (!action) return
+  if (e.key === ' ' && e.target.closest?.('button')) return
+  e.preventDefault()
+  action()
+})
 $('#blue').onclick = () => mode(false)
 $('#solid').onclick = () => mode(true)
 let dragging = false,
@@ -629,7 +686,7 @@ const tip = document.createElement('div')
 tip.id = 'tip'
 tip.setAttribute('role', 'tooltip')
 main.append(tip)
-const glow = new T.LineBasicMaterial({ color: 0x66ffdc })
+const glow = new T.LineBasicMaterial({ color: 0x66ffdc, toneMapped: false })
 let hovered = null
 function highlight(g) {
   if (hovered === g) return
@@ -639,6 +696,7 @@ function highlight(g) {
   ])
     group?.traverse((m) => m.isLineSegments && (m.material = mat))
   hovered = g
+  previous = ''
 }
 function hover(e) {
   if (e.buttons || !obj) return
@@ -700,7 +758,7 @@ $('#all').onclick = () => {
 }
 $('#help').onclick = () =>
   modal(
-    '<h2>Explore a model</h2><p>Drag to orbit. Right-drag to pan. Scroll or pinch to zoom. The square frame resets your view.</p><p>Select a part or its numbered label to inspect it. Use Explode to separate components. Drag the slider to study intermediate positions. The parts list includes hidden components. Detailed shows shaded surfaces.</p><p>Use the mint button to animate moving parts or rotate the model. These are illustrative models with simplified motion.</p>',
+    '<h2>Explore a model</h2><p>Drag to orbit. Right-drag to pan. Scroll or pinch to zoom. The square frame resets your view.</p><p>Select a part or its numbered label to inspect it. Use Explode to separate components. Drag the slider to study intermediate positions. The parts list includes hidden components. Detailed shows shaded, physically based surfaces.</p><p class="keys"><kbd>E</kbd> explode <kbd>D</kbd> detailed <kbd>Space</kbd> run <kbd>←</kbd><kbd>→</kbd> switch model <kbd>R</kbd> reset <kbd>L</kbd> labels <kbd>F</kbd> fullscreen</p><p>Use the mint button to animate moving parts or rotate the model. These are illustrative models with simplified motion.</p>',
   )
 $('#upload').onclick = () => {
   modal(

@@ -51,5 +51,5 @@ for (const [name, create] of models) {
     )
 }
 console.log(
-  'All ten assembly paths return to their original positions. Motor, fan and phone travel checks passed.',
+  models.length + ' assembly paths return to their original positions. Motor, fan and phone travel checks passed.',
 )
