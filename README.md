@@ -1,10 +1,26 @@
+<div align="center">
+
 # Blueprint: 3D Model Explorer
 
-An interactive, blueprint-style 3D explorer for everyday machines. You can orbit an electric motor, explode a drone into its parts, run a hard drive's spindle, or drop in your own model. Hover any part to see its name, and click it to inspect it on its own.
+**An interactive, blueprint-style 3D explorer for everyday machines.**
+
+<a href="https://xandertaylorx.github.io/random-blueprint-site/"><img alt="Open the live demo" src="https://img.shields.io/badge/%E2%96%B6%20Live%20demo-open%20the%20site-66ffdc?style=for-the-badge&labelColor=0846aa"></a>
+
+<a href="https://github.com/xandertaylorx/random-blueprint-site/actions/workflows/pages.yml"><img alt="Deploy status" src="https://github.com/xandertaylorx/random-blueprint-site/actions/workflows/pages.yml/badge.svg"></a>
+<img alt="Three.js" src="https://img.shields.io/badge/Three.js-0846aa?logo=threedotjs&logoColor=white">
+<img alt="Vite" src="https://img.shields.io/badge/Vite-0846aa?logo=vite&logoColor=white">
+
+<a href="https://xandertaylorx.github.io/random-blueprint-site/"><img src="screenshots/overview.png" alt="Electric motor in blueprint mode" width="900"></a>
+
+**[xandertaylorx.github.io/random-blueprint-site](https://xandertaylorx.github.io/random-blueprint-site/)**
+
+</div>
+
+---
+
+You can orbit an electric motor, explode a drone into its parts, run a hard drive's spindle, or drop in your own model. Hover any part to see its name, and click it to inspect it on its own.
 
 Built with [Three.js](https://threejs.org/) and [Vite](https://vite.dev/). No framework.
-
-![Electric motor in blueprint mode](screenshots/overview.png)
 
 ## Features
 
@@ -45,6 +61,10 @@ npm run build
 ```
 
 The static site is written to `dist/`.
+
+### Deploy
+
+Every push to `main` builds the site and publishes it to GitHub Pages, using [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
 ### Tests
 
